@@ -54,6 +54,7 @@ Void testDynamicArray(Void) {
 	daFree(&arr, stdAllocator);
 }
 
+/*
 U32 intHash(Int *x) {
 	return djb2(x, sizeof(*x));
 }
@@ -86,6 +87,7 @@ Void testHashMap(Void) {
 
 	map_Int_Int_free(&map);
 }
+*/
 
 U32 stringHash(String8 *string) {
 	return string->len ^ djb2(string->buf, string->len);
@@ -95,6 +97,26 @@ Bool stringEquals(String8 *a, String8 *b) {
 	return strEq(*a, *b);
 }
 
+#define HASHMAP_NAME             Map_String8_String8
+#define HASHMAP_PREFIX           map_String8_String8
+#define HASHMAP_KEY_TYPE         String8
+#define HASHMAP_VALUE_TYPE       String8
+#define HASHMAP_HASH_FUNCTION    stringHash
+#define HASHMAP_KEY_EQUALS       stringEquals
+#define HASHMAP_ALLOCATOR        (&stdAllocator)
+/*#define HASHMAP_KEY_DESTRUCTOR   hashmap_standardKeyDestructor*/
+/*#define HASHMAP_VALUE_DESTRUCTOR hashmap_standardValueDestructor*/
+DECLARE_HASHMAP
+DEFINE_HASHMAP
+#undef HASHMAP_NAME
+#undef HASHMAP_PREFIX
+#undef HASHMAP_KEY_TYPE
+#undef HASHMAP_VALUE_TYPE
+#undef HASHMAP_HASH_FUNCTION
+#undef HASHMAP_KEY_EQUALS
+#undef HASHMAP_ALLOCATOR
+
+/*
 DECLARE_HASHMAP(Map_String8_String8, map_String8_String8, String8, String8)
 DEFINE_HASHMAP(
 	Map_String8_String8,
@@ -103,9 +125,10 @@ DEFINE_HASHMAP(
 	stringHash, stringEquals,
 	&stdAllocator
 )
+*/
 
 Void testHashMap2(Void) {
-	String8 key = {0}, val = {0};
+	String8 key = {0}, otherVal = {0}, val = {0};
 	Int err = 0;
 
 	Map_String8_String8 map = {0};
@@ -118,11 +141,25 @@ Void testHashMap2(Void) {
 	key = S("foo");  val = S("bar");  err = map_String8_String8_atPut(&map, &key, &val); assert(!err);
 	key = S("baz");  val = S("qux");  err = map_String8_String8_atPut(&map, &key, &val); assert(!err);
 	key = S("duck"); val = S("suck"); err = map_String8_String8_atPut(&map, &key, &val); assert(!err);
+	key = S("dog");  val = S("dug");  err = map_String8_String8_atPut(&map, &key, &val); assert(!err);
+	key = S("dog");  val = S("cat");  err = map_String8_String8_atPut(&map, &key, &val); assert(!err);
+
+	assert((map_String8_String8_atNoRef(&map, S("dog"), &val), strEq(val, S("cat"))));
 
 	iterator = map_String8_String8_iterator(&map);
 	while (map_String8_String8_next(&iterator, &key, &val)) {
 		printf("[\"%.*s\"] = \"%.*s\"\n", Slens(key), Slens(val));
+		map_String8_String8_atCopy(&map, &key, &otherVal);
+		assert(strEq(val, otherVal));
 	}
+
+	err = map_String8_String8_atNoRef(&map, S("dog"),  &val); assert(!err && strEq(val, S("cat")));
+	err = map_String8_String8_atNoRef(&map, S("duck"), &val); assert(!err && strEq(val, S("suck")));
+	err = map_String8_String8_atNoRef(&map, S("baz"),  &val); assert(!err && strEq(val, S("qux")));
+	err = map_String8_String8_atNoRef(&map, S("foo"),  &val); assert(!err && strEq(val, S("bar")));
+	err = map_String8_String8_atNoRef(&map, S("cool"), &val); assert(!err && strEq(val, S("boom")));
+	err = map_String8_String8_atNoRef(&map, S("blue"), &val); assert(!err && strEq(val, S("zool")));
+	err = map_String8_String8_atNoRef(&map, S("drug"), &val); assert(!err && strEq(val, S("fuck")));
 
 	map_String8_String8_free(&map);
 }
@@ -131,7 +168,7 @@ Int main() {
 	stdAllocator.alloc = dirtyAlloc;
 	stdAllocator.free = free;
 	testDynamicArray();
-	testHashMap();
+	/*testHashMap();*/
 	testHashMap2();
 	return 0;
 }

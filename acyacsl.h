@@ -144,58 +144,73 @@ typedef struct Arena {
 	}
 #define DynamicArray genDa
 
-#define DECLARE_HASHMAP(typename, prefix, key_type, value_type) \
+/*
+ * acyacsl hashmap implementation
+ *
+ * arguments:
+ *   HASHMAP_NAME             : name of the struct that will be generated
+ *   HASHMAP_PREFIX           : prefix for the functions
+ *   HASHMAP_KEY_TYPE         : type of the key
+ *   HASHMAP_VALUE_TYPE       : type of the value
+ *   HASHMAP_HASH_FUNCTION    : function that hashes the key
+ *   HASHMAP_KEY_EQUALS       : function that compares keys
+ *   HASHMAP_ALLOCATOR        : allocator
+ *
+ *   HASHMAP_KEY_DESTRUCTOR   : @todo implement and document
+ *   HASHMAP_VALUE_DESTRUCTOR : @todo implement and document
+ */
+
+#define DECLARE_HASHMAP \
 	typedef struct { \
-		key_type *keys; \
-		value_type *values; \
+		HASHMAP_KEY_TYPE *keys; \
+		HASHMAP_VALUE_TYPE *values; \
 		U32 *hasValue; \
 		Usize count; \
 		Usize capacity; \
-	} typename; \
+	} HASHMAP_NAME; \
 	\
 	typedef struct { \
 		U32 index; \
-		typename *hm; \
-	} CONCAT2(typename, _Iterator); \
+		HASHMAP_NAME *hm; \
+	} CONCAT2(HASHMAP_NAME, _Iterator); \
 	\
-	Bool CONCAT2(prefix, _free)(typename *hm); \
-	Bool CONCAT2(prefix, _growIfNecessary)(typename *hm); \
-	Bool CONCAT2(prefix, _hasValueAtIndex)(typename *hm, U32 index); \
-	Void CONCAT2(prefix, _setHasValueAtIndex)(typename *hm, U32 index, Bool hasValue); \
-	Bool CONCAT2(prefix, _hasValueNoRef)(typename *hm, key_type key); \
-	Int CONCAT2(prefix, _atNoRef)(typename *hm, key_type key, value_type *value); \
-	Int CONCAT2(prefix, _atPutNoRef)(typename *hm, key_type key, value_type value);  \
-	Int CONCAT2(prefix, _atDeleteNoRef)(typename *hm, key_type key);  \
-	Bool CONCAT2(prefix, _hasValue)(typename *hm, key_type *key); \
-	Int CONCAT2(prefix, _atCopy)(typename *hm, key_type *key, value_type *value); \
-	Int CONCAT2(prefix, _at)(typename *hm, key_type *key, value_type **value); \
-	Int CONCAT2(prefix, _atPut)(typename *hm, key_type *key, value_type *value);  \
-	Int CONCAT2(prefix, _atDelete)(typename *hm, key_type *key);  \
-	CONCAT2(typename, _Iterator) CONCAT2(prefix, _iterator)(typename *hm); \
-	Int CONCAT2(prefix, _next)(CONCAT2(typename, _Iterator) *iterator, key_type *key, value_type *value); \
+	Bool CONCAT2(HASHMAP_PREFIX, _free)(HASHMAP_NAME *hm); \
+	Bool CONCAT2(HASHMAP_PREFIX, _growIfNecessary)(HASHMAP_NAME *hm); \
+	Bool CONCAT2(HASHMAP_PREFIX, _hasValueAtIndex)(HASHMAP_NAME *hm, U32 index); \
+	Void CONCAT2(HASHMAP_PREFIX, _setHasValueAtIndex)(HASHMAP_NAME *hm, U32 index, Bool hasValue); \
+	Bool CONCAT2(HASHMAP_PREFIX, _hasValueNoRef)(HASHMAP_NAME *hm, HASHMAP_KEY_TYPE key); \
+	Int CONCAT2(HASHMAP_PREFIX, _atNoRef)(HASHMAP_NAME *hm, HASHMAP_KEY_TYPE key, HASHMAP_VALUE_TYPE *value); \
+	Int CONCAT2(HASHMAP_PREFIX, _atPutNoRef)(HASHMAP_NAME *hm, HASHMAP_KEY_TYPE key, HASHMAP_VALUE_TYPE value);  \
+	Int CONCAT2(HASHMAP_PREFIX, _atDeleteNoRef)(HASHMAP_NAME *hm, HASHMAP_KEY_TYPE key);  \
+	Bool CONCAT2(HASHMAP_PREFIX, _hasValue)(HASHMAP_NAME *hm, HASHMAP_KEY_TYPE *key); \
+	Int CONCAT2(HASHMAP_PREFIX, _atCopy)(HASHMAP_NAME *hm, HASHMAP_KEY_TYPE *key, HASHMAP_VALUE_TYPE *value); \
+	Int CONCAT2(HASHMAP_PREFIX, _at)(HASHMAP_NAME *hm, HASHMAP_KEY_TYPE *key, HASHMAP_VALUE_TYPE **value); \
+	Int CONCAT2(HASHMAP_PREFIX, _atPut)(HASHMAP_NAME *hm, HASHMAP_KEY_TYPE *key, HASHMAP_VALUE_TYPE *value);  \
+	Int CONCAT2(HASHMAP_PREFIX, _atDelete)(HASHMAP_NAME *hm, HASHMAP_KEY_TYPE *key);  \
+	CONCAT2(HASHMAP_NAME, _Iterator) CONCAT2(HASHMAP_PREFIX, _iterator)(HASHMAP_NAME *hm); \
+	Int CONCAT2(HASHMAP_PREFIX, _next)(CONCAT2(HASHMAP_NAME, _Iterator) *iterator, HASHMAP_KEY_TYPE *key, HASHMAP_VALUE_TYPE *value); \
+	Int CONCAT2(HASHMAP_PREFIX, _nextRef)(CONCAT2(HASHMAP_NAME, _Iterator) *iterator, HASHMAP_KEY_TYPE **key, HASHMAP_VALUE_TYPE **value); \
 
-#define DEFINE_HASHMAP(typename, prefix, key_type, value_type, hashFunc, keyEq, allocator) \
-	DEFINE_HASHMAP_(typename, prefix, key_type, value_type, (hashFunc), (keyEq), (allocator))
-#define DEFINE_HASHMAP_(typename, prefix, key_type, value_type, hashFunc, keyEq, allocator) \
+#define DEFINE_HASHMAP \
 \
-	Bool CONCAT2(prefix, _free)(typename *hm) { \
+	Bool CONCAT2(HASHMAP_PREFIX, _free)(HASHMAP_NAME *hm) { \
 		if (hm->keys != NULL) { \
-			allocator->free(hm->keys); \
+			HASHMAP_ALLOCATOR->free(hm->keys); \
 			hm->keys = NULL; \
 			return 0; \
 		} \
 		return 1; \
 	} \
 \
-	Bool CONCAT2(prefix, _growIfNecessary)(typename *hm) { \
+	Bool CONCAT2(HASHMAP_PREFIX, _growIfNecessary)(HASHMAP_NAME *hm) { \
 		U32 hash = 0; \
 		U32 index = 0; \
 		U32 oldIndex = 0; \
 		U32 tryIndex = 0; \
 \
 		U8 *rawMem = NULL; \
-		key_type *newKeys = NULL; \
-		value_type *newValues = NULL; \
+		HASHMAP_KEY_TYPE *newKeys = NULL; \
+		HASHMAP_VALUE_TYPE *newValues = NULL; \
 		U32 *newHasValue = NULL; \
 		Usize newCapacity = (hm->capacity == 0) ? 32 : hm->capacity << 1; \
 		U32 newKeysSize = newCapacity * sizeof(*hm->keys); \
@@ -205,23 +220,23 @@ typedef struct Arena {
 		U32 valuesHasValuePadding = PADDING(newKeysSize + keysValuesPadding + newValuesSize, sizeof(*hm->keys)); \
 \
 		if (hm->capacity == 0 || hm->count  * 10 / hm->capacity > 6) { \
-			rawMem = allocator->alloc( \
+			rawMem = HASHMAP_ALLOCATOR->alloc( \
 				newKeysSize + \
 				keysValuesPadding + newValuesSize + \
 				valuesHasValuePadding + newHasValueSize \
 			); \
-			newKeys     = (key_type*)(rawMem); \
-			newValues   = (value_type *)(rawMem + newKeysSize + keysValuesPadding); \
+			newKeys     = (HASHMAP_KEY_TYPE*)(rawMem); \
+			newValues   = (HASHMAP_VALUE_TYPE *)(rawMem + newKeysSize + keysValuesPadding); \
 			newHasValue = (U32 *)(rawMem + newKeysSize + keysValuesPadding + newValuesSize + valuesHasValuePadding); \
 			memZero(newHasValue, ((newCapacity + 32 - 1) / 32) * sizeof(U32)); \
 			for (oldIndex = 0; oldIndex < hm->capacity; oldIndex += 1) { \
-				if (CONCAT2(prefix, _hasValueAtIndex)(hm, oldIndex)) { \
-					hash = hashFunc(&hm->keys[oldIndex]); \
+				if (CONCAT2(HASHMAP_PREFIX, _hasValueAtIndex)(hm, oldIndex)) { \
+					hash = HASHMAP_HASH_FUNCTION(&hm->keys[oldIndex]); \
 					index = hash & (newCapacity - 1); \
 					for (tryIndex = 0; tryIndex < hm->capacity; tryIndex += 1) { \
 						if (!(newHasValue[index / 32] & (1 << (index % 32)))) { \
-							memcpy(&newKeys[index], &hm->keys[oldIndex], sizeof(key_type)); \
-							memcpy(&newValues[index], &hm->values[oldIndex], sizeof(value_type)); \
+							memcpy(&newKeys[index], &hm->keys[oldIndex], sizeof(HASHMAP_KEY_TYPE)); \
+							memcpy(&newValues[index], &hm->values[oldIndex], sizeof(HASHMAP_VALUE_TYPE)); \
 							newHasValue[index / 32] |= 1 << index; \
 							break; \
 						} \
@@ -238,11 +253,11 @@ typedef struct Arena {
 		return 0; \
 	} \
 \
-	Bool CONCAT2(prefix, _hasValueAtIndex)(typename *hm, U32 index) { \
+	Bool CONCAT2(HASHMAP_PREFIX, _hasValueAtIndex)(HASHMAP_NAME *hm, U32 index) { \
 		return !!(hm->hasValue[index / 32] & (1 << (index % 32))); \
 	} \
 \
-	Void CONCAT2(prefix, _setHasValueAtIndex)(typename *hm, U32 index, Bool hasValue) { \
+	Void CONCAT2(HASHMAP_PREFIX, _setHasValueAtIndex)(HASHMAP_NAME *hm, U32 index, Bool hasValue) { \
 		if (hasValue) { \
 			hm->hasValue[index / 32] |= 1 << (index % 32); \
 		} else { \
@@ -250,14 +265,14 @@ typedef struct Arena {
 		} \
 	} \
 \
-	Bool CONCAT2(prefix, _hasValueNoRef)(typename *hm, key_type key) { \
-		U32 hash = hashFunc(&key); \
+	Bool CONCAT2(HASHMAP_PREFIX, _hasValueNoRef)(HASHMAP_NAME *hm, HASHMAP_KEY_TYPE key) { \
+		U32 hash = HASHMAP_HASH_FUNCTION(&key); \
 		U32 index = hash & (hm->capacity - 1); \
 		U32 tryIndex = 0; \
 \
 		for (tryIndex = 0; tryIndex < hm->capacity; tryIndex += 1) { \
-			if (CONCAT2(prefix, _hasValueAtIndex)(hm, index)) { \
-				if (keyEq(&hm->keys[index], &key)) { \
+			if (CONCAT2(HASHMAP_PREFIX, _hasValueAtIndex)(hm, index)) { \
+				if (HASHMAP_KEY_EQUALS(&hm->keys[index], &key)) { \
 					return true; \
 				} \
 			} else { \
@@ -270,14 +285,14 @@ typedef struct Arena {
 		return false; \
 	} \
 \
-	Int CONCAT2(prefix, _atNoRef)(typename *hm, key_type key, value_type *value) { \
-		U32 hash = hashFunc(&key); \
+	Int CONCAT2(HASHMAP_PREFIX, _atNoRef)(HASHMAP_NAME *hm, HASHMAP_KEY_TYPE key, HASHMAP_VALUE_TYPE *value) { \
+		U32 hash = HASHMAP_HASH_FUNCTION(&key); \
 		U32 index = hash & (hm->capacity - 1); \
 		U32 tryIndex = 0; \
 \
 		for (tryIndex = 0; tryIndex < hm->capacity; tryIndex += 1) { \
-			if (CONCAT2(prefix, _hasValueAtIndex)(hm, index)) { \
-				if (keyEq(&key, &hm->keys[index])) { \
+			if (CONCAT2(HASHMAP_PREFIX, _hasValueAtIndex)(hm, index)) { \
+				if (HASHMAP_KEY_EQUALS(&key, &hm->keys[index])) { \
 					*value = hm->values[index]; \
 					return 0; \
 				} \
@@ -291,25 +306,25 @@ typedef struct Arena {
 		return 1; \
 	} \
 \
-	Int CONCAT2(prefix, _atPutNoRef)(typename *hm, key_type key, value_type value) { \
+	Int CONCAT2(HASHMAP_PREFIX, _atPutNoRef)(HASHMAP_NAME *hm, HASHMAP_KEY_TYPE key, HASHMAP_VALUE_TYPE value) { \
 		U32 hash = 0; \
 		U32 index = 0; \
 		U32 tryIndex = 0; \
 \
-		CONCAT2(prefix, _growIfNecessary)(hm); \
+		CONCAT2(HASHMAP_PREFIX, _growIfNecessary)(hm); \
 \
-		hash = hashFunc(&key); \
+		hash = HASHMAP_HASH_FUNCTION(&key); \
 		index = hash & (hm->capacity - 1); \
 		for (tryIndex = 0; tryIndex < hm->capacity; tryIndex += 1) { \
-			if (CONCAT2(prefix, _hasValueAtIndex)(hm, index)) { \
-				if (keyEq(&key, &hm->keys[index])) { \
+			if (CONCAT2(HASHMAP_PREFIX, _hasValueAtIndex)(hm, index)) { \
+				if (HASHMAP_KEY_EQUALS(&key, &hm->keys[index])) { \
 					hm->values[index] = value; \
 					return 0; \
 				} \
 			} else { \
 				hm->keys[index] = key; \
 				hm->values[index] = value; \
-				CONCAT2(prefix, _setHasValueAtIndex)(hm, index, true); \
+				CONCAT2(HASHMAP_PREFIX, _setHasValueAtIndex)(hm, index, true); \
 				hm->count += 1; \
 				return 0; \
 			} \
@@ -320,14 +335,14 @@ typedef struct Arena {
 		return 1; \
 	} \
 \
-	Int CONCAT2(prefix, _atDeleteNoRef)(typename *hm, key_type key) { \
-		U32 hash = hashFunc(&key); \
+	Int CONCAT2(HASHMAP_PREFIX, _atDeleteNoRef)(HASHMAP_NAME *hm, HASHMAP_KEY_TYPE key) { \
+		U32 hash = HASHMAP_HASH_FUNCTION(&key); \
 		U32 index = hash & (hm->capacity - 1); \
 		U32 tryIndex = 0; \
 		for (tryIndex = 0; tryIndex < hm->capacity; tryIndex += 1) { \
 			if (!!(hm->hasValue[index / 32] & (1 << index % 32))) { \
-				if (keyEq(&key, &hm->keys[index])) { \
-					CONCAT2(prefix, _setHasValueAtIndex)(hm, index, false); \
+				if (HASHMAP_KEY_EQUALS(&key, &hm->keys[index])) { \
+					CONCAT2(HASHMAP_PREFIX, _setHasValueAtIndex)(hm, index, false); \
 					hm->count -= 1; \
 					return 0; \
 				} \
@@ -339,14 +354,14 @@ typedef struct Arena {
 		return 1; \
 	} \
 \
-	Bool CONCAT2(prefix, _hasValue)(typename *hm, key_type *key) { \
-		U32 hash = hashFunc(key); \
+	Bool CONCAT2(HASHMAP_PREFIX, _hasValue)(HASHMAP_NAME *hm, HASHMAP_KEY_TYPE *key) { \
+		U32 hash = HASHMAP_HASH_FUNCTION(key); \
 		U32 index = hash & (hm->capacity - 1); \
 		U32 tryIndex = 0; \
 \
 		for (tryIndex = 0; tryIndex < hm->capacity; tryIndex += 1) { \
-			if (CONCAT2(prefix, _hasValueAtIndex)(hm, index)) { \
-				if (keyEq(&hm->keys[index], key)) { \
+			if (CONCAT2(HASHMAP_PREFIX, _hasValueAtIndex)(hm, index)) { \
+				if (HASHMAP_KEY_EQUALS(&hm->keys[index], key)) { \
 					return true; \
 				} \
 			} else { \
@@ -359,15 +374,15 @@ typedef struct Arena {
 		return false; \
 	} \
 \
-	Int CONCAT2(prefix, _atCopy)(typename *hm, key_type *key, value_type *value) { \
-		U32 hash = hashFunc(key); \
+	Int CONCAT2(HASHMAP_PREFIX, _atCopy)(HASHMAP_NAME *hm, HASHMAP_KEY_TYPE *key, HASHMAP_VALUE_TYPE *value) { \
+		U32 hash = HASHMAP_HASH_FUNCTION(key); \
 		U32 index = hash & (hm->capacity - 1); \
 		U32 tryIndex = 0; \
 \
 		for (tryIndex = 0; tryIndex < hm->capacity; tryIndex += 1) { \
-			if (CONCAT2(prefix, _hasValueAtIndex)(hm, index)) { \
-				if (keyEq(key, &hm->keys[index])) { \
-					memmove(value, &hm->values[index], sizeof(value_type)); \
+			if (CONCAT2(HASHMAP_PREFIX, _hasValueAtIndex)(hm, index)) { \
+				if (HASHMAP_KEY_EQUALS(key, &hm->keys[index])) { \
+					memmove(value, &hm->values[index], sizeof(HASHMAP_VALUE_TYPE)); \
 					return 0; \
 				} \
 			} else { \
@@ -380,14 +395,14 @@ typedef struct Arena {
 		return 1; \
 	} \
 \
-	Int CONCAT2(prefix, _at)(typename *hm, key_type *key, value_type **value) { \
-		U32 hash = hashFunc(key); \
+	Int CONCAT2(HASHMAP_PREFIX, _at)(HASHMAP_NAME *hm, HASHMAP_KEY_TYPE *key, HASHMAP_VALUE_TYPE **value) { \
+		U32 hash = HASHMAP_HASH_FUNCTION(key); \
 		U32 index = hash & (hm->capacity - 1); \
 		U32 tryIndex = 0; \
 \
 		for (tryIndex = 0; tryIndex < hm->capacity; tryIndex += 1) { \
-			if (CONCAT2(prefix, _hasValueAtIndex)(hm, index)) { \
-				if (keyEq(key, &hm->keys[index])) { \
+			if (CONCAT2(HASHMAP_PREFIX, _hasValueAtIndex)(hm, index)) { \
+				if (HASHMAP_KEY_EQUALS(key, &hm->keys[index])) { \
 					*value = &hm->values[index]; \
 					return 0; \
 				} \
@@ -401,25 +416,25 @@ typedef struct Arena {
 		return 1; \
 	} \
 \
-	Int CONCAT2(prefix, _atPut)(typename *hm, key_type *key, value_type *value) { \
+	Int CONCAT2(HASHMAP_PREFIX, _atPut)(HASHMAP_NAME *hm, HASHMAP_KEY_TYPE *key, HASHMAP_VALUE_TYPE *value) { \
 		U32 hash = 0; \
 		U32 index = 0; \
 		U32 tryIndex = 0; \
 \
-		CONCAT2(prefix, _growIfNecessary)(hm); \
+		CONCAT2(HASHMAP_PREFIX, _growIfNecessary)(hm); \
 \
-		hash = hashFunc(key); \
+		hash = HASHMAP_HASH_FUNCTION(key); \
 		index = hash & (hm->capacity - 1); \
 		for (tryIndex = 0; tryIndex < hm->capacity; tryIndex += 1) { \
-			if (CONCAT2(prefix, _hasValueAtIndex)(hm, index)) { \
-				if (keyEq(key, &hm->keys[index])) { \
-					memmove(&hm->values[index], value, sizeof(value_type)); \
+			if (CONCAT2(HASHMAP_PREFIX, _hasValueAtIndex)(hm, index)) { \
+				if (HASHMAP_KEY_EQUALS(key, &hm->keys[index])) { \
+					memmove(&hm->values[index], value, sizeof(HASHMAP_VALUE_TYPE)); \
 					return 0; \
 				} \
 			} else { \
-				memmove(&hm->keys[index], key, sizeof(key_type)); \
-				memmove(&hm->values[index], value, sizeof(value_type)); \
-				CONCAT2(prefix, _setHasValueAtIndex)(hm, index, true); \
+				memmove(&hm->keys[index], key, sizeof(HASHMAP_KEY_TYPE)); \
+				memmove(&hm->values[index], value, sizeof(HASHMAP_VALUE_TYPE)); \
+				CONCAT2(HASHMAP_PREFIX, _setHasValueAtIndex)(hm, index, true); \
 				hm->count += 1; \
 				return 0; \
 			} \
@@ -429,14 +444,14 @@ typedef struct Arena {
 \
 		return 1; \
 	} \
-	Int CONCAT2(prefix, _atDelete)(typename *hm, key_type *key) { \
-		U32 hash = hashFunc(key); \
+	Int CONCAT2(HASHMAP_PREFIX, _atDelete)(HASHMAP_NAME *hm, HASHMAP_KEY_TYPE *key) { \
+		U32 hash = HASHMAP_HASH_FUNCTION(key); \
 		U32 index = hash & (hm->capacity - 1); \
 		U32 tryIndex = 0; \
 		for (tryIndex = 0; tryIndex < hm->capacity; tryIndex += 1) { \
-			if (CONCAT2(prefix, _hasValueAtIndex)(hm, index)) { \
-				if (keyEq(key, &hm->keys[index])) { \
-					CONCAT2(prefix, _setHasValueAtIndex)(hm, index, false); \
+			if (CONCAT2(HASHMAP_PREFIX, _hasValueAtIndex)(hm, index)) { \
+				if (HASHMAP_KEY_EQUALS(key, &hm->keys[index])) { \
+					CONCAT2(HASHMAP_PREFIX, _setHasValueAtIndex)(hm, index, false); \
 					hm->count -= 1; \
 					return 0; \
 				} \
@@ -448,20 +463,38 @@ typedef struct Arena {
 		return 1; \
 	} \
 \
-	CONCAT2(typename, _Iterator) CONCAT2(prefix, _iterator)(typename *hm) { \
-		CONCAT2(typename, _Iterator) iterator = {0}; \
+	CONCAT2(HASHMAP_NAME, _Iterator) CONCAT2(HASHMAP_PREFIX, _iterator)(HASHMAP_NAME *hm) { \
+		CONCAT2(HASHMAP_NAME, _Iterator) iterator = {0}; \
 		iterator.index = 0; \
 		iterator.hm = hm; \
 		return iterator; \
 	} \
-	Int CONCAT2(prefix, _next)(CONCAT2(typename, _Iterator) *iterator, key_type *key, value_type *value) { \
+\
+	Int CONCAT2(HASHMAP_PREFIX, _next)(CONCAT2(HASHMAP_NAME, _Iterator) *iterator, HASHMAP_KEY_TYPE *key, HASHMAP_VALUE_TYPE *value) { \
 		while (iterator->index < iterator->hm->capacity) { \
-			if (CONCAT2(prefix, _hasValueAtIndex)(iterator->hm, iterator->index)) { \
+			if (CONCAT2(HASHMAP_PREFIX, _hasValueAtIndex)(iterator->hm, iterator->index)) { \
 				if (key != NULL) { \
 					*key = iterator->hm->keys[iterator->index]; \
 				} \
 				if (value != NULL) { \
 					*value = iterator->hm->values[iterator->index]; \
+				} \
+				iterator->index += 1; \
+				return 1; \
+			} \
+			iterator->index += 1; \
+		} \
+		return 0; \
+	} \
+\
+	Int CONCAT2(HASHMAP_PREFIX, _nextRef)(CONCAT2(HASHMAP_NAME, _Iterator) *iterator, HASHMAP_KEY_TYPE **key, HASHMAP_VALUE_TYPE **value) { \
+		while (iterator->index < iterator->hm->capacity) { \
+			if (CONCAT2(HASHMAP_PREFIX, _hasValueAtIndex)(iterator->hm, iterator->index)) { \
+				if (key != NULL) { \
+					*key = &iterator->hm->keys[iterator->index]; \
+				} \
+				if (value != NULL) { \
+					*value = &iterator->hm->values[iterator->index]; \
 				} \
 				iterator->index += 1; \
 				return 1; \
@@ -629,6 +662,7 @@ Usize daAppendAEHelper(
 	} while(0)
 
 
+#ifdef false
 #define VEC2NAME(type) CONCAT2(Vec2_, type)
 #define DECLAREVEC2(type, name, prefix) \
 	typedef struct name { \
@@ -687,6 +721,7 @@ DECLAREVEC2(I32, Vec2_I32, vec2_I32)
 DECLAREVEC2(I64, Vec2_I64, vec2_I64)
 DECLAREVEC2(F32, Vec2_F32, vec2_F32)
 DECLAREVEC2(F64, Vec2_F64, vec2_F64)
+#endif
 
 #define RECTNAME(type) CONCAT2(Rect_, type)
 
@@ -698,7 +733,6 @@ DECLAREVEC2(F64, Vec2_F64, vec2_F64)
 	type *CONCAT2(prefix, _asPtr)(name *a); \
 	name prefix(type x, type y, type w, type h); \
 	name CONCAT2(make_, name)(type x, type y, type w, type h); \
-	name CONCAT2(prefix, _fromVecs)(CONCAT2(Vec2_, type) a, CONCAT2(Vec2_, type) b);
 
 #define DEFINERECT(type, name, prefix) \
 	type *CONCAT2(prefix, _asPtr)(name *a) { \
@@ -719,14 +753,6 @@ DECLAREVEC2(F64, Vec2_F64, vec2_F64)
 		a.w = w; \
 		a.h = h; \
 		return a; \
-	} \
-	name CONCAT2(prefix, _fromVecs)(CONCAT2(Vec2_, type) a, CONCAT2(Vec2_, type) b) { \
-		name r; \
-		r.x = a.x; \
-		r.y = a.y; \
-		r.w = b.x; \
-		r.h = b.y; \
-		return r; \
 	}
 
 #define RECT_LEFT(r) ((r).x)
@@ -760,6 +786,10 @@ Void arenaReset(Arena *arena);
 Void *arenaPush(Arena *arena, Usize size, Usize align);
 Ulong djb2(const Void *ptr, Usize len);
 Void printError(String8 str);
+
+#if defined(ACYACSL_IO)
+Int readWholeFile(const Char *filename, U8 **buf, Usize *size);
+#endif /* defined(ACYACSL_IO) */
 
 extern Allocator stdAllocator;
 
@@ -899,6 +929,7 @@ Void printError(String8 str) {
 	assert(0);
 }
 
+#ifdef false
 DEFINEVEC2(U8,  Vec2_U8,  vec2_U8)
 DEFINEVEC2(U16, Vec2_U16, vec2_U16)
 DEFINEVEC2(U32, Vec2_U32, vec2_U32)
@@ -909,6 +940,7 @@ DEFINEVEC2(I32, Vec2_I32, vec2_I32)
 DEFINEVEC2(I64, Vec2_I64, vec2_I64)
 DEFINEVEC2(F32, Vec2_F32, vec2_F32)
 DEFINEVEC2(F64, Vec2_F64, vec2_F64)
+#endif
 
 DEFINERECT(U8,  Rect_U8,  rect_U8)
 DEFINERECT(U16, Rect_U16, rect_U16)
@@ -920,5 +952,62 @@ DEFINERECT(I32, Rect_I32, rect_I32)
 DEFINERECT(I64, Rect_I64, rect_I64)
 DEFINERECT(F32, Rect_F32, rect_F32)
 DEFINERECT(F64, Rect_F64, rect_F64)
+
+#if defined(ACYACSL_IO)
+
+Int readWholeFile(const Char *filename, U8 **buf, Usize *size) {
+	FILE *fp = NULL;
+	U8 *internalBuf = NULL;
+	Int err = 0;
+	Usize freadSize, ftellSize;
+
+	fp = fopen(filename, "rb");
+	if (fp == NULL) {
+		goto err;
+	}
+
+	err = fseek(fp, 0, SEEK_END);
+	if (err) {
+		goto err;
+	}
+	ftellSize = ftell(fp);
+	if (size != NULL) {
+		*size = ftellSize;
+	}
+
+	err = fseek(fp, 0, SEEK_SET);
+	if (err) {
+		goto err;
+	}
+
+	if (buf != NULL) {
+		internalBuf = malloc(sizeof(U8) * ftellSize);
+		if (internalBuf == NULL) {
+			goto err;
+		}
+
+		freadSize = fread(internalBuf, 1, ftellSize, fp);
+		if (freadSize != ftellSize) {
+			goto err;
+		}
+
+		*buf = internalBuf;
+	}
+
+	fclose(fp);
+
+	return 0;
+err:
+	if (fp != NULL) {
+		fclose(fp);
+	}
+	if (internalBuf != NULL) {
+		free(internalBuf);
+	}
+
+	return 1;
+}
+
+#endif /* defined(ACYACSL_IO) */
 
 #endif /* defined(ACYACSL_IMPLEMENTATION) */
